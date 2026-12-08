@@ -4,13 +4,19 @@
 #include "queue.h"
 
 // Time-slice sugerido para o RR (tarefa opcional 5).
-#define TIME_SLICE_MS 100
+#define TIME_SLICE_MS 5000
+#define MLFQ_LEVELS 3
+#define MLFQ_QUANTUM_0 100
+#define MLFQ_QUANTUM_1 200
+#define MLFQ_QUANTUM_2 400
+#define MLFQ_BOOST_MS 500
 
 // Escalonadores disponíveis.
 // TODO (opcional, tarefa 5): acrescentar SCHED_RR.
 typedef enum {
     SCHED_FIFO = 0,
-    SCHED_RR // ROUND ROBIN
+    SCHED_RR, // ROUND ROBIN
+    SCHED_MLFQ    // Multilevel Feedback Queue
 } sched_algo_en;
 
 int  set_sched_algo(const char *name);   // -1 se o nome for inválido / não implementado

@@ -23,7 +23,10 @@ typedef struct pcb_st{
     task_status_en status;         // Current status of the task defined by the pcb
     uint32_t time_ms;              // Time requested by application in milliseconds
     uint32_t ellapsed_time_ms;     // Time ellapsed since start in milliseconds
-    uint32_t slice_start_ms;       // Time when the current time slice started
+    uint32_t slice_start_ms;      // Time when the current time slice started
+    // Variaveis utilizadas pelo MLFQ
+    int priority;
+    uint32_t quantum_used_ms;
     uint32_t sockfd;               // Socket file descriptor for communication with the application
     uint32_t last_update_time_ms;  // Last time the PCB was updated
 

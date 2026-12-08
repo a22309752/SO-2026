@@ -85,6 +85,47 @@ void handle_pages(pcb_t *task, frame_table_t *frame_table, swap_hash_t *swap,
     }
 }
 
+// Reinicia as prioridades dos processos de uma fila
+void boost_queue(queue_t *q) {
+
+    queue_elem_t *current = q->head;
+
+    while (current != NULL) {
+
+        current->pcb->priority = 0;
+        current->pcb->quantum_used_ms = 0;
+
+        current = current->next;
+    }
+}
+
+// PRIORITY BOOST DO MLFQ
+void priority_boost(queue_t *rq, queue_t *cq,
+                    queue_t *bq, pcb_t *cpu_task) {
+
+    // Nao executa o boost se nao existirem processos
+    if (rq->head == NULL &&
+        cq->head == NULL &&
+        bq->head == NULL &&
+        cpu_task == NULL) {
+
+        return;
+    }
+
+    boost_queue(rq);
+    boost_queue(cq);
+    boost_queue(bq);
+
+    // Reinicia a prioridade do processo em execucao
+    if (cpu_task != NULL) {
+
+        cpu_task->priority = 0;
+        cpu_task->quantum_used_ms = 0;
+    }
+
+    printf("[MLFQ] PRIORITY BOOST | Todos os processos regressaram a prioridade 0\n");
+}
+
 int main(int argc, char *argv[]) {
     int num_vpages = 16;
     int num_pframes = 10;
@@ -120,12 +161,24 @@ int main(int argc, char *argv[]) {
     reset_time();
 
     pcb_t *cpu_task = NULL;
+    // Instante do ultimo priority boost
+    uint32_t last_boost_ms = 0;
 
     while (keep_running) {
         uint32_t now = now_ms();
         check_new_commands(&command_queue, &blocked_queue, &ready_queue, server_fd, now,
                            frame_table, &swap);
         check_blocked_queue(&blocked_queue, &command_queue, now);
+
+        // Verifica se chegou o momento do priority boost
+        if (strcmp(get_sched_algo_str(), "MLFQ") == 0 &&
+            now - last_boost_ms >= MLFQ_BOOST_MS) {
+
+            priority_boost(&ready_queue, &command_queue,
+                        &blocked_queue, cpu_task);
+
+            last_boost_ms = now;
+        }
 
         int placed = scheduler(now, &ready_queue, &command_queue, &cpu_task);
         if (placed && cpu_task) {
