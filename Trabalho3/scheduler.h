@@ -4,12 +4,13 @@
 #include "queue.h"
 
 // Time-slice sugerido para o RR (tarefa opcional 5).
-#define TIME_SLICE_MS 500
+#define TIME_SLICE_MS 100
 
 // Escalonadores disponíveis.
 // TODO (opcional, tarefa 5): acrescentar SCHED_RR.
 typedef enum {
     SCHED_FIFO = 0,
+    SCHED_RR // ROUND ROBIN
 } sched_algo_en;
 
 int  set_sched_algo(const char *name);   // -1 se o nome for inválido / não implementado
