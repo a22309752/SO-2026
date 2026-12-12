@@ -18,7 +18,12 @@
  * mesma ordem do enum eviction_algo_en em virtmem.h), ao switch de evict() e
  * implementar as funções random_eviction() / lru_eviction() / nru_eviction() /
  * clock_eviction(). */
-const char* eviction_algo_str[] = { "FIFO", "RANDOM", NULL };
+const char* eviction_algo_str[] = { "FIFO", "RANDOM", "LRU", "NRU", NULL };
+
+// Intervalo de limpeza dos bits de referencia
+#define NRU_RESET_MS 200
+
+static uint32_t nru_last_reset_ms = 0;
 
 static eviction_algo_en eviction_algo = FIFO;
 
@@ -268,6 +273,30 @@ pte_t *page_request(pcb_t *pcb, frame_table_t *frame_table, swap_hash_t *swap, i
 }
 
 int page_eviction(frame_table_t *frame_table, swap_hash_t *swap, int32_t min_pages_threshold) {
+    // Limpeza periodica dos bits de referencia do NRU
+    if (eviction_algo == NRU) {
+
+        uint32_t now = now_ms();
+
+        if (now - nru_last_reset_ms >= NRU_RESET_MS) {
+
+            array_t *arr = &frame_table->eviction_order;
+
+            // Coloca todos os bits de referencia a zero
+            for (int i = 0; i <= arr->top; i++) {
+                arr->ids[i].use_bit = 0;
+            }
+
+            // Atualiza o instante da ultima limpeza
+            nru_last_reset_ms = now;
+
+            if (arr->top >= 0) {
+                printf("[NRU] Reset | Bits de referencia limpos | Tempo: %u ms\n",
+                    now);
+            }
+        }
+    }
+
     while (frame_table->free_stack.top + 1 < min_pages_threshold) {
         int evict_pfn = evict(&frame_table->eviction_order);
         if (evict_pfn == INVALID_PFN) {
@@ -286,7 +315,7 @@ int page_eviction(frame_table_t *frame_table, swap_hash_t *swap, int32_t min_pag
                 fd->vpn,
                 evict_pfn,
                 (unsigned)pte->dirty);
-                
+
         pte->present = 0;
         if (pte->dirty) {
             if (swap_out(swap, fd) < 0) {
@@ -404,35 +433,106 @@ int32_t random_eviction(array_t *eviction_arr) {
 
     return pfn;
 }
+
+// LRU
+int32_t lru_eviction(array_t *eviction_arr) {
+
+    // Verifica se existem frames para substituir
+    if (eviction_arr == NULL || eviction_arr->top < 0) {
+        return INVALID_PFN;
+    }
+
+    // Seleciona a frame acedida ha mais tempo
+    int32_t pfn = eviction_arr->ids[0].pfn;
+
+    printf("[LRU] Frame menos recentemente acedida | PFN: %d | Ultimo acesso: %u ms\n",
+           pfn,
+           eviction_arr->ids[0].last_accessed);
+
+    // Remove a frame do array
+    remove_from_eviction_array(eviction_arr, pfn);
+
+    return pfn;
+}
+
+// NRU
+int32_t nru_eviction(array_t *eviction_arr) {
+
+    // Verifica se existem frames para substituir
+    if (eviction_arr == NULL || eviction_arr->top < 0) {
+        return INVALID_PFN;
+    }
+
+    int selected = 0;
+
+    // Procura a primeira frame nao referenciada
+    for (int i = 0; i <= eviction_arr->top; i++) {
+
+        if (eviction_arr->ids[i].use_bit == 0) {
+            selected = i;
+            break;
+        }
+    }
+
+    // Guarda a frame selecionada
+    int32_t pfn = eviction_arr->ids[selected].pfn;
+
+    printf("[NRU] Frame escolhida | PFN: %d | Use bit: %u\n",
+           pfn,
+           (unsigned)eviction_arr->ids[selected].use_bit);
+
+    // Remove a frame do array
+    remove_from_eviction_array(eviction_arr, pfn);
+
+    return pfn;
+}
 /**
  * Regista um acesso a `pfn` na estrutura de ordem de evicção.
  * Se a frame ainda não estiver registada, é acrescentada no fim (ordem FIFO).
  */
-int update_eviction_array(array_t *eviction_arr, int pfn, uint32_t current_time_ms) {
-    if (eviction_arr == NULL || pfn < 0 || eviction_arr->top >= (eviction_arr->max_size - 1)) {
-        // já registada? só atualizar timestamps / use bit
-        if (eviction_arr) {
-            for (int i = 0; i <= eviction_arr->top; i++) {
-                if (eviction_arr->ids[i].pfn == (uint32_t)pfn) {
-                    eviction_arr->ids[i].last_accessed = current_time_ms;
-                    eviction_arr->ids[i].use_bit = 1;
-                    return 1;
-                }
-            }
-        }
+int update_eviction_array(array_t *eviction_arr, int pfn,
+                          uint32_t current_time_ms) {
+
+    if (eviction_arr == NULL || pfn < 0) {
         return 0;
     }
+
+    // Verifica se a frame ja existe no array
     for (int i = 0; i <= eviction_arr->top; i++) {
+
         if (eviction_arr->ids[i].pfn == (uint32_t)pfn) {
+
             eviction_arr->ids[i].last_accessed = current_time_ms;
             eviction_arr->ids[i].use_bit = 1;
+
+            // No LRU, move a frame acedida para o final
+            if (eviction_algo == LRU) {
+
+                array_elem_t accessed = eviction_arr->ids[i];
+
+                for (int j = i; j < eviction_arr->top; j++) {
+                    eviction_arr->ids[j] = eviction_arr->ids[j + 1];
+                }
+
+                eviction_arr->ids[eviction_arr->top] = accessed;
+            }
+
             return 1;
         }
     }
+
+    // Verifica se existe espaco no array
+    if (eviction_arr->top >= eviction_arr->max_size - 1) {
+        return 0;
+    }
+
+    // Adiciona uma nova frame ao final do array
     eviction_arr->top++;
-    eviction_arr->ids[eviction_arr->top].pfn     = pfn;
+
+    eviction_arr->ids[eviction_arr->top].pfn = pfn;
     eviction_arr->ids[eviction_arr->top].last_accessed = current_time_ms;
-    eviction_arr->ids[eviction_arr->top].use_bit       = 1;
+    eviction_arr->ids[eviction_arr->top].use_bit = 1;
+
     return 1;
 }
 
@@ -464,6 +564,13 @@ int evict(array_t *eviction_arr) {
          // Seleciona o algoritmo RANDOM
         case RANDOM:
             return random_eviction(eviction_arr);
+
+        case LRU:
+            return lru_eviction(eviction_arr);
+
+        
+        case NRU:
+            return nru_eviction(eviction_arr);
 
         default:
             printf("Eviction algorithm '%s' not implemented yet\n", get_eviction_algo_str());
