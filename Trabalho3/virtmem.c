@@ -18,7 +18,7 @@
  * mesma ordem do enum eviction_algo_en em virtmem.h), ao switch de evict() e
  * implementar as funções random_eviction() / lru_eviction() / nru_eviction() /
  * clock_eviction(). */
-const char* eviction_algo_str[] = { "FIFO", "RANDOM", "LRU", "NRU", NULL };
+const char* eviction_algo_str[] = { "FIFO", "RANDOM", "LRU", "NRU", "CLOCK", NULL };
 
 // Intervalo de limpeza dos bits de referencia
 #define NRU_RESET_MS 200
@@ -486,6 +486,48 @@ int32_t nru_eviction(array_t *eviction_arr) {
 
     return pfn;
 }
+
+// CLOCK
+int32_t clock_eviction(array_t *eviction_arr) {
+
+    // Verifica se existem frames para substituir
+    if (eviction_arr == NULL || eviction_arr->top < 0) {
+        return INVALID_PFN;
+    }
+
+    while (1) {
+
+        int index = eviction_arr->last_index;
+
+        // Verifica se a frame nao foi referenciada
+        if (eviction_arr->ids[index].use_bit == 0) {
+
+            int32_t pfn = eviction_arr->ids[index].pfn;
+
+            printf("[CLOCK] Frame escolhida | Indice: %d | PFN: %d | Use bit: 0\n",
+                   index, pfn);
+
+            remove_from_eviction_array(eviction_arr, pfn);
+
+            return pfn;
+        }
+
+        // Da uma segunda oportunidade a frame
+        printf("[CLOCK] Segunda oportunidade | Indice: %d | PFN: %u | Use bit: 1 -> 0\n",
+               index,
+               eviction_arr->ids[index].pfn);
+
+        eviction_arr->ids[index].use_bit = 0;
+
+        // Avanca o ponteiro do relogio
+        eviction_arr->last_index++;
+
+        // Regressa ao inicio se chegar ao final
+        if (eviction_arr->last_index > eviction_arr->top) {
+            eviction_arr->last_index = 0;
+        }
+    }
+}
 /**
  * Regista um acesso a `pfn` na estrutura de ordem de evicção.
  * Se a frame ainda não estiver registada, é acrescentada no fim (ordem FIFO).
@@ -529,9 +571,26 @@ int update_eviction_array(array_t *eviction_arr, int pfn,
     // Adiciona uma nova frame ao final do array
     eviction_arr->top++;
 
-    eviction_arr->ids[eviction_arr->top].pfn = pfn;
-    eviction_arr->ids[eviction_arr->top].last_accessed = current_time_ms;
-    eviction_arr->ids[eviction_arr->top].use_bit = 1;
+    int pos = eviction_arr->top;
+
+    // Mantem a ordem circular do CLOCK
+    if (eviction_algo == CLOCK && eviction_arr->last_index > 0) {
+
+        pos = eviction_arr->last_index;
+
+        // Abre espaco para inserir a nova frame
+        for (int j = eviction_arr->top; j > pos; j--) {
+            eviction_arr->ids[j] = eviction_arr->ids[j - 1];
+        }
+
+        // Mantem o ponteiro na proxima frame a analisar
+        eviction_arr->last_index++;
+    }
+
+    // Regista a nova frame
+    eviction_arr->ids[pos].pfn = pfn;
+    eviction_arr->ids[pos].last_accessed = current_time_ms;
+    eviction_arr->ids[pos].use_bit = 1;
 
     return 1;
 }
@@ -541,16 +600,33 @@ int update_eviction_array(array_t *eviction_arr, int pfn,
  * libertada porque o processo terminou).
  */
 void remove_from_eviction_array(array_t *eviction_arr, int pfn) {
-    if (eviction_arr == NULL) return;
+
+    if (eviction_arr == NULL) {
+        return;
+    }
+
     for (int i = 0; i <= eviction_arr->top; i++) {
+
         if (eviction_arr->ids[i].pfn == (uint32_t)pfn) {
+
             for (int j = i + 1; j <= eviction_arr->top; j++) {
                 eviction_arr->ids[j - 1] = eviction_arr->ids[j];
             }
+
             eviction_arr->top--;
+
+            // Corrige o ponteiro do CLOCK
+            if (eviction_algo == CLOCK &&
+                i < eviction_arr->last_index) {
+
+                eviction_arr->last_index--;
+            }
+
+            // Regressa ao inicio se necessario
             if (eviction_arr->last_index > eviction_arr->top) {
                 eviction_arr->last_index = 0;
             }
+
             return;
         }
     }
@@ -572,8 +648,12 @@ int evict(array_t *eviction_arr) {
         case NRU:
             return nru_eviction(eviction_arr);
 
+        case CLOCK:
+            return clock_eviction(eviction_arr);
+
         default:
             printf("Eviction algorithm '%s' not implemented yet\n", get_eviction_algo_str());
             return INVALID_PFN;
+        
     }
 }
