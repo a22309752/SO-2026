@@ -18,7 +18,7 @@
  * mesma ordem do enum eviction_algo_en em virtmem.h), ao switch de evict() e
  * implementar as funções random_eviction() / lru_eviction() / nru_eviction() /
  * clock_eviction(). */
-const char* eviction_algo_str[] = { "FIFO", NULL };
+const char* eviction_algo_str[] = { "FIFO", "RANDOM", NULL };
 
 static eviction_algo_en eviction_algo = FIFO;
 
@@ -280,6 +280,13 @@ int page_eviction(frame_table_t *frame_table, swap_hash_t *swap, int32_t min_pag
             printf("pfn %d has no valid vpn to evict!\n", evict_pfn);
             continue;
         }
+        printf("[%s] EVICTION | PID: %d | VPN: %u | PFN: %d | Dirty: %u\n",
+                get_eviction_algo_str(),
+                fd->pid,
+                fd->vpn,
+                evict_pfn,
+                (unsigned)pte->dirty);
+                
         pte->present = 0;
         if (pte->dirty) {
             if (swap_out(swap, fd) < 0) {
@@ -375,6 +382,28 @@ int32_t fifo_eviction(array_t *fifo) {
     return pfn;
 }
 
+// RANDOM
+int32_t random_eviction(array_t *eviction_arr) {
+
+    // Verifica se existem frames para substituir
+    if (eviction_arr == NULL || eviction_arr->top < 0) {
+        return INVALID_PFN;
+    }
+
+    // Escolhe uma posicao aleatoria do array
+    int pos = rand() % (eviction_arr->top + 1);
+
+    // Guarda o numero da frame escolhida
+    int32_t pfn = eviction_arr->ids[pos].pfn;
+
+    printf("[RANDOM] Posicao escolhida: %d | PFN: %d | Candidatos: %d\n",
+           pos, pfn, eviction_arr->top + 1);
+
+    // Remove a frame do array de substituicao
+    remove_from_eviction_array(eviction_arr, pfn);
+
+    return pfn;
+}
 /**
  * Regista um acesso a `pfn` na estrutura de ordem de evicção.
  * Se a frame ainda não estiver registada, é acrescentada no fim (ordem FIFO).
@@ -431,6 +460,11 @@ int evict(array_t *eviction_arr) {
     switch (eviction_algo) {
         case FIFO:
             return fifo_eviction(eviction_arr);
+
+         // Seleciona o algoritmo RANDOM
+        case RANDOM:
+            return random_eviction(eviction_arr);
+
         default:
             printf("Eviction algorithm '%s' not implemented yet\n", get_eviction_algo_str());
             return INVALID_PFN;
