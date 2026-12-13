@@ -16,6 +16,8 @@ static int keep_running = 1;
 
 // Lock comum para proteger as estruturas partilhadas
 static pthread_mutex_t state_lock = PTHREAD_MUTEX_INITIALIZER;
+// Variavel de condicao para aguardar processos
+static pthread_cond_t ready_cond = PTHREAD_COND_INITIALIZER;
 
 int parse_uint_arg(const char *name, const char *val, int min, int *out) {
     char *endptr;
@@ -207,6 +209,7 @@ typedef struct {
 } core_args_t;
 
 // THREAD RESPONSAVEL POR UM CORE
+// THREAD RESPONSAVEL POR UM CORE
 void *core_worker(void *arg) {
 
     core_args_t *args = (core_args_t *)arg;
@@ -220,6 +223,25 @@ void *core_worker(void *arg) {
 
         pthread_mutex_lock(&state_lock);
 
+        // Espera enquanto o core estiver livre
+        // e nao existirem processos na ready_queue
+        while (keep_running &&
+               sim->cpu_tasks[core_id] == NULL &&
+               sim->ready_queue->head == NULL) {
+
+            printf("[CORE %d] Ready queue vazia | A aguardar\n",
+                   core_id);
+
+            pthread_cond_wait(&ready_cond, &state_lock);
+
+            if (keep_running) {
+
+                printf("[CORE %d] Acordou | Ready queue: %zd processos\n",
+                       core_id, sim->ready_queue->size);
+            }
+        }
+
+        // Verifica se o simulador deve terminar
         if (!keep_running) {
 
             pthread_mutex_unlock(&state_lock);
@@ -228,7 +250,9 @@ void *core_worker(void *arg) {
 
         uint32_t now = now_ms();
 
-        // Executa o escalonador neste core
+        ssize_t previous_size = sim->ready_queue->size;
+
+        // Executa o escalonador
         int placed = scheduler(
             now,
             sim->ready_queue,
@@ -246,7 +270,7 @@ void *core_worker(void *arg) {
                    task->pid,
                    task->time_ms - task->ellapsed_time_ms);
 
-            // Trata dos acessos apenas no inicio do burst
+            // Acessos a memoria apenas no inicio do burst
             if (task->ellapsed_time_ms == 0) {
 
                 handle_pages(
@@ -256,6 +280,12 @@ void *core_worker(void *arg) {
                     sim->threshold
                 );
             }
+        }
+
+        // Acorda outros cores se surgirem processos na fila
+        if (sim->ready_queue->size > previous_size) {
+
+            pthread_cond_broadcast(&ready_cond);
         }
 
         pthread_mutex_unlock(&state_lock);
@@ -305,10 +335,14 @@ void *command_worker(void *arg) {
         if (sim->ready_queue->size > previous_size) {
 
             printf("[COMMAND WORKER] Tempo: %u ms | Ready queue: %zd processos\n",
-                   now,
-                   sim->ready_queue->size);
-        }
+                now,
+                sim->ready_queue->size);
 
+            // Acorda os cores que aguardam processos
+            pthread_cond_broadcast(&ready_cond);
+
+            printf("[COMMAND WORKER] Cores notificados\n");
+        }
         // PRIORITY BOOST DO MLFQ
         if (strcmp(get_sched_algo_str(), "MLFQ") == 0 &&
             now - last_boost_ms >= MLFQ_BOOST_MS) {
@@ -575,14 +609,16 @@ int main(int argc, char *argv[]) {
         fprintf(stderr, "Erro em sigwait: %s\n", strerror(rc));
     }
 
-stop_workers:
+    stop_workers:
 
-    // Indica a todas as threads que devem terminar
-    pthread_mutex_lock(&state_lock);
+        pthread_mutex_lock(&state_lock);
 
-    keep_running = 0;
+        keep_running = 0;
 
-    pthread_mutex_unlock(&state_lock);
+        // Acorda todos os cores para poderem terminar
+        pthread_cond_broadcast(&ready_cond);
+
+        pthread_mutex_unlock(&state_lock);
 
     // Espera pelo fim de todas as threads dos cores
     for (int i = 0; i < cores_created; i++) {
@@ -611,7 +647,9 @@ stop_workers:
     free(core_threads);
     free(core_args);
 
+    pthread_cond_destroy(&ready_cond);
     pthread_mutex_destroy(&state_lock);
+
 
     printf("[MAIN] Shutdown complete\n");
 
