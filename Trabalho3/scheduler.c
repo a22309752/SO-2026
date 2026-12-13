@@ -7,7 +7,6 @@
 
 #include "msg.h"
 
-/* TODO (opcional, tarefa 5): acrescentar "RR" a esta lista e ao enum sched_algo_en. */
 static const char *SCHED_NAMES[] = { "FIFO","RR","MLFQ", NULL };
 static sched_algo_en sched_algo = SCHED_FIFO;
 
@@ -35,6 +34,7 @@ void finish_burst(uint32_t current_time_ms, queue_t *cq, pcb_t *task) {
     if (write(task->sockfd, &msg, sizeof(msg_t)) != sizeof(msg_t)) {
         perror("write");
     }
+    task->status = TASK_COMMAND;
     enqueue_pcb(cq, task);
 }
 

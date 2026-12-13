@@ -28,7 +28,7 @@ uint32_t now_ms(void) {
          + (uint64_t)ts.tv_nsec / 1000000) - start_time_ms;
 }
 
-pcb_t *new_pcb(pid_t pid, uint32_t sockfd, uint32_t time_ms) {
+pcb_t *new_pcb(int32_t pid, uint32_t sockfd, uint32_t time_ms, int num_vpages) {
     pcb_t *new_task = malloc(sizeof(pcb_t));
     if (!new_task) return NULL;
 
@@ -45,7 +45,7 @@ pcb_t *new_pcb(pid_t pid, uint32_t sockfd, uint32_t time_ms) {
 
     new_task->requested_pages.count = 0;
     for (int i = 0; i < MAX_PAGES; i++) new_task->requested_pages.ids[i] = 0;
-    if (create_page_table(&new_task->page_table, MAX_PAGES) < 0) {
+    if (create_page_table(&new_task->page_table, num_vpages) < 0) {
         free(new_task);
         return NULL;
     }
@@ -184,7 +184,8 @@ ssize_t receive_msg(int sockfd, void *msg, ssize_t msg_len) {
  */
 void check_new_commands(queue_t *command_queue, queue_t *blocked_queue, queue_t *ready_queue,
                         int server_fd, uint32_t current_time_ms,
-                        frame_table_t *frame_table, swap_hash_t *swap)
+                        frame_table_t *frame_table, swap_hash_t *swap,
+                        int num_vpages)
 {
     // Accept new client connections
     int client_fd;
@@ -215,8 +216,17 @@ void check_new_commands(queue_t *command_queue, queue_t *blocked_queue, queue_t 
 
         DBG("[Scheduler] New client connected: fd=%d", client_fd);
 
-        pcb_t *pcb = new_pcb(++PID, client_fd, 0);
-        enqueue_pcb(command_queue, pcb);
+        pcb_t *pcb = new_pcb(++PID, client_fd, 0, num_vpages);
+        if (pcb == NULL) {
+            close(client_fd);
+            continue;
+        }
+        if (!enqueue_pcb(command_queue, pcb)) {
+            free(pcb->page_table.ptes);
+            free(pcb);
+            close(client_fd);
+            continue;
+        }
     } while (client_fd > 0);
 
     // Walk the COMMAND queue looking for messages

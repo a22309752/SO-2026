@@ -1,6 +1,7 @@
 #ifndef QUEUE_H
 #define QUEUE_H
 #include <stdint.h>
+#include <sys/types.h>
 
 #define MAX_CLIENTS 128
 
@@ -32,8 +33,9 @@ void reset_time(void);
  * @param pid The process ID of the task
  * @param sockfd The socket file descriptor for communication with the application
  * @param time_ms a time field (either for run or block)
+ * @param num_vpages Number of virtual pages in the process page table
  */
-pcb_t *new_pcb(int32_t pid, uint32_t sockfd, uint32_t time_ms);
+pcb_t *new_pcb(int32_t pid, uint32_t sockfd, uint32_t time_ms, int num_vpages);
 
 /**
  * @brief Enqueue a pcb into the queue (at the tail, FIFO order)
@@ -58,7 +60,8 @@ void check_blocked_queue(queue_t *blocked_queue, queue_t *command_queue, uint32_
 
 void check_new_commands(queue_t *command_queue, queue_t *blocked_queue, queue_t *ready_queue,
                         int server_fd, uint32_t current_time_ms,
-                        frame_table_t *frame_table, swap_hash_t *swap);
+                        frame_table_t *frame_table, swap_hash_t *swap,
+                        int num_vpages);
 
 ssize_t receive_msg(int sockfd, void *msg, ssize_t msg_len);
 

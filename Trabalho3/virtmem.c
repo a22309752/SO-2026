@@ -115,7 +115,7 @@ int is_valid(pte_t *page) {
 }
 
 pte_t *find_page(page_table_t *pt, int32_t vpn) {
-    if (pt == NULL || vpn < 0 || (uint32_t)vpn > pt->nvalid) {
+    if (pt == NULL || vpn < 0 || (uint32_t)vpn >= pt->nvalid) {
         return NULL;
     }
     return &pt->ptes[vpn];
@@ -322,6 +322,11 @@ int page_eviction(frame_table_t *frame_table, swap_hash_t *swap, int32_t min_pag
                 printf("Failed to swap out vpn %d of process %d\n", fd->vpn, fd->pid);
             }
         }
+        // Remove a associacao da frame ao processo anterior.
+        fd->pte = NULL;
+        fd->pid = -1;
+        fd->vpn = 0;
+
         push_free_frame(&frame_table->free_stack, evict_pfn);
     }
     return 0;
@@ -335,7 +340,7 @@ int free_frames_from_memory(frame_table_t *frame_table, int32_t pid) {
     int count = 0;
     for (int i = 0; i < frame_table->num_pframes; i++) {
         frame_desc_t *fd = &frame_table->frames[i];
-        if (fd->pid == pid) {
+        if (fd->pte != NULL && fd->pid == pid) {
             push_free_frame(&frame_table->free_stack, i);
             remove_from_eviction_array(&frame_table->eviction_order, i);   // B3
             if (fd->pte) fd->pte->pfn = INVALID_PFN;
@@ -362,7 +367,7 @@ int swap_del(swap_hash_t *swap, int32_t pid, int32_t vpn) {
 int free_frames_from_swap(swap_hash_t *swap, int32_t pid, int32_t pages) {
     int count = 0;
     for (int i = 0; i < pages; i++) {
-        count += swap_del(swap, pid, i + 1);
+        count += swap_del(swap, pid, i);
     }
     return count;
 }

@@ -196,6 +196,7 @@ typedef struct {
     int num_cores;
     int server_fd;
     int threshold;
+    int num_vpages;
 
 } simulator_t;
 
@@ -208,7 +209,6 @@ typedef struct {
 
 } core_args_t;
 
-// THREAD RESPONSAVEL POR UM CORE
 // THREAD RESPONSAVEL POR UM CORE
 void *core_worker(void *arg) {
 
@@ -329,7 +329,8 @@ void *command_worker(void *arg) {
             sim->server_fd,
             now,
             sim->frame_table,
-            sim->swap
+            sim->swap,
+            sim->num_vpages
         );
 
         if (sim->ready_queue->size > previous_size) {
@@ -412,6 +413,29 @@ void *block_worker(void *arg) {
     return NULL;
 }
 
+// Libertacao dos recursos depois de todas as threads terminarem.
+static void destroy_frame_table(frame_table_t *ft) {
+    if (ft == NULL) return;
+    free(ft->free_stack.ids);
+    free(ft->eviction_order.ids);
+    free(ft->frames);
+    free(ft);
+}
+
+static void destroy_task(pcb_t *task) {
+    if (task == NULL) return;
+    close(task->sockfd);
+    free(task->page_table.ptes);
+    free(task);
+}
+
+static void destroy_pending_queue(queue_t *q) {
+    pcb_t *task;
+    while ((task = dequeue_pcb(q)) != NULL) {
+        destroy_task(task);
+    }
+}
+
 int main(int argc, char *argv[]) {
 
     int num_vpages = 16;
@@ -430,6 +454,13 @@ int main(int argc, char *argv[]) {
 
     if (res > 0) return EXIT_SUCCESS;
     if (res < 0) return EXIT_FAILURE;
+
+    // A reserva deve permitir pelo menos uma frame livre antes de cada pedido.
+    if (min_pages_threshold < 1 || min_pages_threshold > num_pframes) {
+        fprintf(stderr, "Error: --threshold must be between 1 and --pframes (%d)\n",
+                num_pframes);
+        return EXIT_FAILURE;
+    }
 
     // Reserva os sinais de encerramento para o main
     sigset_t signals;
@@ -476,6 +507,7 @@ int main(int argc, char *argv[]) {
     if (server_fd < 0) {
 
         fprintf(stderr, "Failed to set up server socket\n");
+        destroy_frame_table(frame_table);
         return EXIT_FAILURE;
     }
 
@@ -505,6 +537,7 @@ int main(int argc, char *argv[]) {
         close(server_fd);
         unlink(SOCKET_PATH);
         destroy_swap(&swap);
+        destroy_frame_table(frame_table);
 
         return EXIT_FAILURE;
     }
@@ -523,7 +556,8 @@ int main(int argc, char *argv[]) {
 
         .num_cores = num_cores,
         .server_fd = server_fd,
-        .threshold = min_pages_threshold
+        .threshold = min_pages_threshold,
+        .num_vpages = num_vpages
     };
 
     pthread_t command_thread;
@@ -641,7 +675,16 @@ int main(int argc, char *argv[]) {
     close(server_fd);
     unlink(SOCKET_PATH);
 
+    // Nenhum worker pode aceder aos PCBs ou a memoria a partir daqui.
+    // Liberta tambem processos ainda ativos num encerramento antecipado.
+    destroy_pending_queue(&ready_queue);
+    destroy_pending_queue(&command_queue);
+    destroy_pending_queue(&blocked_queue);
+    for (int i = 0; i < num_cores; i++) {
+        destroy_task(cpu_tasks[i]);
+    }
     destroy_swap(&swap);
+    destroy_frame_table(frame_table);
 
     free(cpu_tasks);
     free(core_threads);
