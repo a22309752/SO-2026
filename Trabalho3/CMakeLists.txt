@@ -6,6 +6,8 @@ set(CMAKE_C_STANDARD 11)
 add_compile_options(-Wall -Wextra -Wno-unused-parameter)
 
 add_executable(ossim ossim.c queue.c scheduler.c virtmem.c)
+find_package(Threads REQUIRED)
+target_link_libraries(ossim PRIVATE Threads::Threads)
 
 add_executable(application application.c burst_queue.c)
 

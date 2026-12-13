@@ -10,12 +10,12 @@
 #include "virtmem.h"
 #include "msg.h"
 #include "queue.h"
+#include <pthread.h>
 
-static volatile sig_atomic_t keep_running = 1;
+static int keep_running = 1;
 
-void handle_signal(int sig) {
-    keep_running = 0;
-}
+// Lock comum para proteger as estruturas partilhadas
+static pthread_mutex_t state_lock = PTHREAD_MUTEX_INITIALIZER;
 
 int parse_uint_arg(const char *name, const char *val, int min, int *out) {
     char *endptr;
@@ -179,25 +179,240 @@ void priority_boost(queue_t *rq, queue_t *cq,
     }
 }
 
+// Recursos partilhados pelas threads
+typedef struct {
+
+    queue_t *ready_queue;
+    queue_t *command_queue;
+    queue_t *blocked_queue;
+
+    frame_table_t *frame_table;
+    swap_hash_t *swap;
+
+    pcb_t **cpu_tasks;
+
+    int num_cores;
+    int server_fd;
+    int threshold;
+
+} simulator_t;
+
+
+// Argumentos de cada core
+typedef struct {
+
+    simulator_t *sim;
+    int core_id;
+
+} core_args_t;
+
+// THREAD RESPONSAVEL POR UM CORE
+void *core_worker(void *arg) {
+
+    core_args_t *args = (core_args_t *)arg;
+
+    simulator_t *sim = args->sim;
+    int core_id = args->core_id;
+
+    printf("[CORE WORKER %d] Thread iniciada\n", core_id);
+
+    while (1) {
+
+        pthread_mutex_lock(&state_lock);
+
+        if (!keep_running) {
+
+            pthread_mutex_unlock(&state_lock);
+            break;
+        }
+
+        uint32_t now = now_ms();
+
+        // Executa o escalonador neste core
+        int placed = scheduler(
+            now,
+            sim->ready_queue,
+            sim->command_queue,
+            &sim->cpu_tasks[core_id]
+        );
+
+        pcb_t *task = sim->cpu_tasks[core_id];
+
+        if (placed && task != NULL) {
+
+            printf("[CORE %d] Tempo: %u ms | PID: %d | Restante: %u ms\n",
+                   core_id,
+                   now,
+                   task->pid,
+                   task->time_ms - task->ellapsed_time_ms);
+
+            // Trata dos acessos apenas no inicio do burst
+            if (task->ellapsed_time_ms == 0) {
+
+                handle_pages(
+                    task,
+                    sim->frame_table,
+                    sim->swap,
+                    sim->threshold
+                );
+            }
+        }
+
+        pthread_mutex_unlock(&state_lock);
+
+        usleep(TICKS_MS * 1000);
+    }
+
+    printf("[CORE WORKER %d] Thread terminada\n", core_id);
+
+    return NULL;
+}
+
+// THREAD RESPONSAVEL PELOS COMANDOS
+void *command_worker(void *arg) {
+
+    simulator_t *sim = (simulator_t *)arg;
+
+    uint32_t last_boost_ms = 0;
+
+    printf("[COMMAND WORKER] Thread iniciada\n");
+
+    while (1) {
+
+        pthread_mutex_lock(&state_lock);
+
+        if (!keep_running) {
+
+            pthread_mutex_unlock(&state_lock);
+            break;
+        }
+
+        uint32_t now = now_ms();
+
+        ssize_t previous_size = sim->ready_queue->size;
+
+        // Recebe os comandos das aplicacoes
+        check_new_commands(
+            sim->command_queue,
+            sim->blocked_queue,
+            sim->ready_queue,
+            sim->server_fd,
+            now,
+            sim->frame_table,
+            sim->swap
+        );
+
+        if (sim->ready_queue->size > previous_size) {
+
+            printf("[COMMAND WORKER] Tempo: %u ms | Ready queue: %zd processos\n",
+                   now,
+                   sim->ready_queue->size);
+        }
+
+        // PRIORITY BOOST DO MLFQ
+        if (strcmp(get_sched_algo_str(), "MLFQ") == 0 &&
+            now - last_boost_ms >= MLFQ_BOOST_MS) {
+
+            priority_boost(
+                sim->ready_queue,
+                sim->command_queue,
+                sim->blocked_queue,
+                sim->cpu_tasks,
+                sim->num_cores
+            );
+
+            last_boost_ms = now;
+        }
+
+        pthread_mutex_unlock(&state_lock);
+
+        usleep(TICKS_MS * 1000);
+    }
+
+    printf("[COMMAND WORKER] Thread terminada\n");
+
+    return NULL;
+}
+// THREAD RESPONSAVEL PELOS PROCESSOS BLOQUEADOS
+void *block_worker(void *arg) {
+
+    simulator_t *sim = (simulator_t *)arg;
+
+    printf("[BLOCK WORKER] Thread iniciada\n");
+
+    while (1) {
+
+        pthread_mutex_lock(&state_lock);
+
+        if (!keep_running) {
+
+            pthread_mutex_unlock(&state_lock);
+            break;
+        }
+
+        uint32_t now = now_ms();
+
+        ssize_t previous_size = sim->blocked_queue->size;
+
+        // Verifica os processos bloqueados
+        check_blocked_queue(
+            sim->blocked_queue,
+            sim->command_queue,
+            now
+        );
+
+        if (sim->blocked_queue->size < previous_size) {
+
+            printf("[BLOCK WORKER] Tempo: %u ms | Bloqueios terminados: %zd\n",
+                   now,
+                   previous_size - sim->blocked_queue->size);
+        }
+
+        pthread_mutex_unlock(&state_lock);
+
+        usleep(TICKS_MS * 1000);
+    }
+
+    printf("[BLOCK WORKER] Thread terminada\n");
+
+    return NULL;
+}
 
 int main(int argc, char *argv[]) {
 
     int num_vpages = 16;
     int num_pframes = 10;
     int min_pages_threshold = 3;
-
-    // Numero de cores por omissao
     int num_cores = 1;
 
-    int res = parse_args(argc, argv, &num_vpages,
-                         &num_pframes, &min_pages_threshold,
-                         &num_cores);
+    int res = parse_args(
+        argc,
+        argv,
+        &num_vpages,
+        &num_pframes,
+        &min_pages_threshold,
+        &num_cores
+    );
 
     if (res > 0) return EXIT_SUCCESS;
     if (res < 0) return EXIT_FAILURE;
 
-    signal(SIGINT, handle_signal);
-    signal(SIGTERM, handle_signal);
+    // Reserva os sinais de encerramento para o main
+    sigset_t signals;
+
+    sigemptyset(&signals);
+    sigaddset(&signals, SIGINT);
+    sigaddset(&signals, SIGTERM);
+
+    int rc = pthread_sigmask(SIG_BLOCK, &signals, NULL);
+
+    if (rc != 0) {
+        fprintf(stderr, "Erro nos sinais: %s\n", strerror(rc));
+        return EXIT_FAILURE;
+    }
+
+    signal(SIGINT, SIG_DFL);
+    signal(SIGTERM, SIG_DFL);
 
     printf("OSSIM: scheduler=%s, eviction=%s, vpages=%d, pframes=%d, threshold=%d, cores=%d\n",
            get_sched_algo_str(),
@@ -207,6 +422,7 @@ int main(int argc, char *argv[]) {
            min_pages_threshold,
            num_cores);
 
+    // Filas partilhadas
     queue_t command_queue = {0};
     queue_t ready_queue = {0};
     queue_t blocked_queue = {0};
@@ -233,12 +449,24 @@ int main(int argc, char *argv[]) {
 
     reset_time();
 
-    // Cria um apontador para o processo em execucao em cada core
+    // Processos atualmente em execucao nos cores
     pcb_t **cpu_tasks = calloc(num_cores, sizeof(pcb_t *));
 
-    if (cpu_tasks == NULL) {
+    // Identificadores das threads dos cores
+    pthread_t *core_threads = calloc(num_cores, sizeof(pthread_t));
 
-        fprintf(stderr, "Erro ao criar os cores\n");
+    // Argumentos individuais de cada core
+    core_args_t *core_args = calloc(num_cores, sizeof(core_args_t));
+
+    if (cpu_tasks == NULL ||
+        core_threads == NULL ||
+        core_args == NULL) {
+
+        fprintf(stderr, "Erro ao reservar memoria para os cores\n");
+
+        free(cpu_tasks);
+        free(core_threads);
+        free(core_args);
 
         close(server_fd);
         unlink(SOCKET_PATH);
@@ -247,67 +475,145 @@ int main(int argc, char *argv[]) {
         return EXIT_FAILURE;
     }
 
-    printf("[OSSIM] Numero de cores: %d\n", num_cores);
+    // Recursos partilhados pelas threads
+    simulator_t sim = {
 
-    uint32_t last_boost_ms = 0;
+        .ready_queue = &ready_queue,
+        .command_queue = &command_queue,
+        .blocked_queue = &blocked_queue,
 
-    while (keep_running) {
+        .frame_table = frame_table,
+        .swap = &swap,
 
-        uint32_t now = now_ms();
+        .cpu_tasks = cpu_tasks,
 
-        check_new_commands(&command_queue, &blocked_queue,
-                           &ready_queue, server_fd, now,
-                           frame_table, &swap);
+        .num_cores = num_cores,
+        .server_fd = server_fd,
+        .threshold = min_pages_threshold
+    };
 
-        check_blocked_queue(&blocked_queue, &command_queue, now);
+    pthread_t command_thread;
+    pthread_t block_thread;
 
-        // PRIORITY BOOST
-        if (strcmp(get_sched_algo_str(), "MLFQ") == 0 &&
-            now - last_boost_ms >= MLFQ_BOOST_MS) {
+    int command_created = 0;
+    int block_created = 0;
+    int cores_created = 0;
+    int result = EXIT_FAILURE;
 
-            priority_boost(&ready_queue, &command_queue,
-                           &blocked_queue, cpu_tasks, num_cores);
+    // Cria a thread dos comandos
+    rc = pthread_create(
+        &command_thread,
+        NULL,
+        command_worker,
+        &sim
+    );
 
-            last_boost_ms = now;
-        }
+    if (rc != 0) {
 
-        // Executa um tick em cada core
-        for (int i = 0; i < num_cores; i++) {
-
-            int placed = scheduler(now, &ready_queue,
-                                   &command_queue, &cpu_tasks[i]);
-
-            if (placed && cpu_tasks[i]) {
-
-                printf("[CORE %d] Tempo: %u ms | PID: %d | Restante: %u ms\n",
-                       i,
-                       now,
-                       cpu_tasks[i]->pid,
-                       cpu_tasks[i]->time_ms -
-                       cpu_tasks[i]->ellapsed_time_ms);
-
-                // Trata dos acessos a memoria apenas no inicio do burst
-                if (cpu_tasks[i]->ellapsed_time_ms == 0) {
-
-                    handle_pages(cpu_tasks[i], frame_table,
-                                 &swap, min_pages_threshold);
-                }
-            }
-        }
-
-        usleep(TICKS_MS * 1000);
+        fprintf(stderr, "Erro no command worker: %s\n", strerror(rc));
+        goto stop_workers;
     }
 
-    printf("[Scheduler] Cleaning up and shutting down...\n");
+    command_created = 1;
 
+    // Cria a thread dos bloqueios
+    rc = pthread_create(
+        &block_thread,
+        NULL,
+        block_worker,
+        &sim
+    );
+
+    if (rc != 0) {
+
+        fprintf(stderr, "Erro no block worker: %s\n", strerror(rc));
+        goto stop_workers;
+    }
+
+    block_created = 1;
+
+    // Cria uma thread para cada core
+    for (int i = 0; i < num_cores; i++) {
+
+        core_args[i].sim = &sim;
+        core_args[i].core_id = i;
+
+        rc = pthread_create(
+            &core_threads[i],
+            NULL,
+            core_worker,
+            &core_args[i]
+        );
+
+        if (rc != 0) {
+
+            fprintf(stderr, "Erro no core %d: %s\n",
+                    i, strerror(rc));
+
+            goto stop_workers;
+        }
+
+        cores_created++;
+    }
+
+    printf("[MAIN] %d threads de trabalho criadas\n",
+           num_cores + 2);
+
+    // Espera pelo sinal de encerramento
+    int sig;
+
+    rc = sigwait(&signals, &sig);
+
+    if (rc == 0) {
+
+        printf("[MAIN] Sinal %d recebido | A terminar simulador\n", sig);
+
+        result = EXIT_SUCCESS;
+
+    } else {
+
+        fprintf(stderr, "Erro em sigwait: %s\n", strerror(rc));
+    }
+
+stop_workers:
+
+    // Indica a todas as threads que devem terminar
+    pthread_mutex_lock(&state_lock);
+
+    keep_running = 0;
+
+    pthread_mutex_unlock(&state_lock);
+
+    // Espera pelo fim de todas as threads dos cores
+    for (int i = 0; i < cores_created; i++) {
+
+        pthread_join(core_threads[i], NULL);
+    }
+
+    // Espera pelas restantes threads
+    if (command_created) {
+        pthread_join(command_thread, NULL);
+    }
+
+    if (block_created) {
+        pthread_join(block_thread, NULL);
+    }
+
+    printf("[MAIN] Todas as threads terminaram\n");
+
+    // Limpeza dos recursos
     close(server_fd);
     unlink(SOCKET_PATH);
+
     destroy_swap(&swap);
 
-    // Liberta o array de cores
     free(cpu_tasks);
+    free(core_threads);
+    free(core_args);
 
-    printf("[Scheduler] Shutdown complete.\n");
+    pthread_mutex_destroy(&state_lock);
 
-    return 0;
+    printf("[MAIN] Shutdown complete\n");
+
+    return result;
 }
