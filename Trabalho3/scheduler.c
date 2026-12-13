@@ -66,6 +66,9 @@ int sched_rr(uint32_t current_time_ms, queue_t *rq,
 
         (*cpu_task)->ellapsed_time_ms += TICKS_MS;
 
+        // Contabiliza o tempo de CPU utilizado neste quantum
+        (*cpu_task)->quantum_used_ms += TICKS_MS;
+
         // Verifica se o burst terminou
         if ((*cpu_task)->ellapsed_time_ms >= (*cpu_task)->time_ms) {
 
@@ -73,18 +76,24 @@ int sched_rr(uint32_t current_time_ms, queue_t *rq,
                    (*cpu_task)->pid,
                    (*cpu_task)->ellapsed_time_ms);
 
+            (*cpu_task)->quantum_used_ms = 0;
+
             finish_burst(current_time_ms, cq, *cpu_task);
             *cpu_task = NULL;
         }
 
         // Verifica se o quantum terminou
-        else if (current_time_ms - (*cpu_task)->slice_start_ms >= TIME_SLICE_MS) {
+        else if ((*cpu_task)->quantum_used_ms >= TIME_SLICE_MS) {
 
-            printf("[RR] PID %d | Quantum terminado | Executado: %u/%u ms | Restante: %u ms\n",
+            printf("[RR] PID %d | Quantum terminado | Quantum utilizado: %u ms | Executado: %u/%u ms | Restante: %u ms\n",
                    (*cpu_task)->pid,
+                   (*cpu_task)->quantum_used_ms,
                    (*cpu_task)->ellapsed_time_ms,
                    (*cpu_task)->time_ms,
                    (*cpu_task)->time_ms - (*cpu_task)->ellapsed_time_ms);
+
+            // Reinicia o contador do quantum
+            (*cpu_task)->quantum_used_ms = 0;
 
             // Recoloca o processo no final da ready_queue
             enqueue_pcb(rq, *cpu_task);
@@ -96,15 +105,16 @@ int sched_rr(uint32_t current_time_ms, queue_t *rq,
         }
     }
 
-    // Escolhe o próximo processo se o CPU estiver livre
+    // Escolhe o proximo processo se o CPU estiver livre
     if (*cpu_task == NULL) {
 
         *cpu_task = dequeue_pcb(rq);
 
         if (*cpu_task) {
 
-            // Regista o início do novo quantum
+            // Inicia um novo quantum
             (*cpu_task)->slice_start_ms = current_time_ms;
+            (*cpu_task)->quantum_used_ms = 0;
 
             printf("[RR] PID %d | Entrou no CPU | Quantum: %d ms | Restante: %u ms\n",
                    (*cpu_task)->pid,
@@ -117,7 +127,6 @@ int sched_rr(uint32_t current_time_ms, queue_t *rq,
 
     return 0;
 }
-
 // Seleciona o processo com maior prioridade
 pcb_t *dequeue_priority(queue_t *rq) {
 

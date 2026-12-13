@@ -4,12 +4,12 @@
 #include "queue.h"
 
 // Time-slice sugerido para o RR (tarefa opcional 5).
-#define TIME_SLICE_MS 5000
+#define TIME_SLICE_MS 500
 #define MLFQ_LEVELS 3
 #define MLFQ_QUANTUM_0 100
 #define MLFQ_QUANTUM_1 200
 #define MLFQ_QUANTUM_2 400
-#define MLFQ_BOOST_MS 500
+#define MLFQ_BOOST_MS 5000
 
 // Escalonadores disponíveis.
 // TODO (opcional, tarefa 5): acrescentar SCHED_RR.
