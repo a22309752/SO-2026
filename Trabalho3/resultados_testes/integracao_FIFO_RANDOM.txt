@@ -1,0 +1,12 @@
+ossim:       build/ossim --cores 2 --sched FIFO --vm RANDOM --vpages 30 --pframes 4 --threshold 2  ->  ossim-20261213-154037.log
+application: cenarios/integracao.csv cenarios/integracao.csv cenarios/integracao.csv  ->  basic-20261213-154037.log
+[RUN] Aplicacao 80503 iniciada | Cenario: cenarios/integracao.csv
+[RUN] Aplicacao 80504 iniciada | Cenario: cenarios/integracao.csv
+[RUN] Aplicacao 80505 iniciada | Cenario: cenarios/integracao.csv
+[RUN] Aplicacao 80503 terminou com codigo 0
+[RUN] Aplicacao 80504 terminou com codigo 0
+[RUN] Aplicacao 80505 terminou com codigo 0
+Concluido.
+RANDOM stats: accesses=35 faults=30 swap-in=16 swap-out=13 fault-rate=0.857
+RANDOM stats: accesses=45 faults=38 swap-in=23 swap-out=14 fault-rate=0.844
+RANDOM stats: accesses=45 faults=38 swap-in=23 swap-out=14 fault-rate=0.844

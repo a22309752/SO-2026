@@ -1,0 +1,6 @@
+ossim:       build/ossim --cores 1 --sched FIFO --vm CLOCK --vpages 30 --pframes 4 --threshold 2  ->  ossim-20261213-154031.log
+application: cenarios/memoria3.csv  ->  basic-20261213-154031.log
+[RUN] Aplicacao 80398 iniciada | Cenario: cenarios/memoria3.csv
+[RUN] Aplicacao 80398 terminou com codigo 0
+Concluido.
+CLOCK stats: accesses=15 faults=13 swap-in=8 swap-out=4 fault-rate=0.867

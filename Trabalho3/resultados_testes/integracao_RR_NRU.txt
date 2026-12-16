@@ -1,0 +1,12 @@
+ossim:       build/ossim --cores 2 --sched RR --vm NRU --vpages 30 --pframes 4 --threshold 2  ->  ossim-20261213-154108.log
+application: cenarios/integracao.csv cenarios/integracao.csv cenarios/integracao.csv  ->  basic-20261213-154108.log
+[RUN] Aplicacao 81004 iniciada | Cenario: cenarios/integracao.csv
+[RUN] Aplicacao 81005 iniciada | Cenario: cenarios/integracao.csv
+[RUN] Aplicacao 81006 iniciada | Cenario: cenarios/integracao.csv
+[RUN] Aplicacao 81004 terminou com codigo 0
+[RUN] Aplicacao 81005 terminou com codigo 0
+[RUN] Aplicacao 81006 terminou com codigo 0
+Concluido.
+NRU stats: accesses=45 faults=39 swap-in=24 swap-out=14 fault-rate=0[/workspaces/SO-2026/Trabalho3/queue.c:245] Connection closed by client (fd=5)
+NRU stats: accesses=45 faults=39 swap-in=24 swap-out=14 fault-rate=0.867
+NRU stats: accesses=45 faults=39 swap-in=24 swap-out=14 fault-rate=0.867

@@ -1,0 +1,12 @@
+ossim:       build/ossim --cores 2 --sched MLFQ --vm NRU --vpages 30 --pframes 4 --threshold 2  ->  ossim-20261213-154129.log
+application: cenarios/integracao.csv cenarios/integracao.csv cenarios/integracao.csv  ->  basic-20261213-154129.log
+[RUN] Aplicacao 81343 iniciada | Cenario: cenarios/integracao.csv
+[RUN] Aplicacao 81344 iniciada | Cenario: cenarios/integracao.csv
+[RUN] Aplicacao 81345 iniciada | Cenario: cenarios/integracao.csv
+[RUN] Aplicacao 81343 terminou com codigo 0
+[RUN] Aplicacao 81344 terminou com codigo 0
+[RUN] Aplicacao 81345 terminou com codigo 0
+Concluido.
+NRU stats: accesses=45 faults=39 swap-in=24 swap-out=14 fault-rate=0.867
+NRU stats: accesses=45 faults=39 swap-in=24 swap-out=14 fault-rate=0.867
+NRU stats: accesses=45 faults=39 swap-in=24 swap-out=14 fault-rate=0.867

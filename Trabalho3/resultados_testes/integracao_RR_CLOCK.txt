@@ -1,0 +1,12 @@
+ossim:       build/ossim --cores 2 --sched RR --vm CLOCK --vpages 30 --pframes 4 --threshold 2  ->  ossim-20261213-154112.log
+application: cenarios/integracao.csv cenarios/integracao.csv cenarios/integracao.csv  ->  basic-20261213-154112.log
+[RUN] Aplicacao 81050 iniciada | Cenario: cenarios/integracao.csv
+[RUN] Aplicacao 81051 iniciada | Cenario: cenarios/integracao.csv
+[RUN] Aplicacao 81052 iniciada | Cenario: cenarios/integracao.csv
+[RUN] Aplicacao 81050 terminou com codigo 0
+[RUN] Aplicacao 81051 terminou com codigo 0
+[RUN] Aplicacao 81052 terminou com codigo 0
+Concluido.
+CLOCK stats: accesses=45 faults=39 swap-in=24 swap-out=14 fault-rate=0.867
+CLOCK stats: accesses=45 faults=39 swap-in=24 swap-out=14 fault-rate=0.867
+CLOCK stats: accesses=45 faults=39 swap-in=24 swap-out=14 fault-rate=0.867

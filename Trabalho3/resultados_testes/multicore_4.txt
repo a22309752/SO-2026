@@ -1,0 +1,27 @@
+ossim:       build/ossim --cores 4 --sched FIFO --vm LRU --vpages 30 --pframes 4 --threshold 2  ->  ossim-20261213-154204.log
+application: cenarios/integracao.csv cenarios/integracao.csv cenarios/integracao.csv cenarios/integracao.csv cenarios/integracao.csv cenarios/integracao.csv cenarios/integracao.csv cenarios/integracao.csv  ->  basic-20261213-154204.log
+[RUN] Aplicacao 81773 iniciada | Cenario: cenarios/integracao.csv
+[RUN] Aplicacao 81774 iniciada | Cenario: cenarios/integracao.csv
+[RUN] Aplicacao 81775 iniciada | Cenario: cenarios/integracao.csv
+[RUN] Aplicacao 81776 iniciada | Cenario: cenarios/integracao.csv
+[RUN] Aplicacao 81777 iniciada | Cenario: cenarios/integracao.csv
+[RUN] Aplicacao 81778 iniciada | Cenario: cenarios/integracao.csv
+[RUN] Aplicacao 81779 iniciada | Cenario: cenarios/integracao.csv
+[RUN] Aplicacao 81780 iniciada | Cenario: cenarios/integracao.csv
+[RUN] Aplicacao 81773 terminou com codigo 0
+[RUN] Aplicacao 81774 terminou com codigo 0
+[RUN] Aplicacao 81775 terminou com codigo 0
+[RUN] Aplicacao 81776 terminou com codigo 0
+[RUN] Aplicacao 81777 terminou com codigo 0
+[RUN] Aplicacao 81778 terminou com codigo 0
+[RUN] Aplicacao 81779 terminou com codigo 0
+[RUN] Aplicacao 81780 terminou com codigo 0
+Concluido.
+LRU stats: accesses=120 faults=96 swap-in=56 swap-out=39 fault-rate=0.800
+LRU stats: accesses=120 faults=96 swap-in=56 swap-out=39 fault-rate=0.800
+LRU stats: accesses=120 faults=96 swap-in=56 swap-out=39 fault-rate=0.800
+LRU stats: accesses=120 faults=96 swap-in=56 swap-out=39 fault-rate=0.800
+LRU stats: accesses=120 faults=96 swap-in=56 swap-out=39 fault-rate=0.800
+LRU stats: accesses=120 faults=96 swap-in=56 swap-out=39 fault-rate=0.800
+LRU stats: accesses=120 faults=96 swap-in=56 swap-out=39 fault-rate=0.800
+LRU stats: accesses=120 faults=96 swap-in=56 swap-out=39 fault-rate=0.800

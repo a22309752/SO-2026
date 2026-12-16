@@ -1,0 +1,12 @@
+ossim:       build/ossim --cores 2 --sched FIFO --vm LRU --vpages 30 --pframes 4 --threshold 2  ->  ossim-20261213-154041.log
+application: cenarios/integracao.csv cenarios/integracao.csv cenarios/integracao.csv  ->  basic-20261213-154041.log
+[RUN] Aplicacao 80570 iniciada | Cenario: cenarios/integracao.csv
+[RUN] Aplicacao 80571 iniciada | Cenario: cenarios/integracao.csv
+[RUN] Aplicacao 80572 iniciada | Cenario: cenarios/integracao.csv
+[RUN] Aplicacao 80570 terminou com codigo 0
+[RUN] Aplicacao 80571 terminou com codigo 0
+[RUN] Aplicacao 80572 terminou com codigo 0
+Concluido.
+LRU stats: accesses=35 faults=28 swap-in=14 swap-out=13 fault-rate=0.800
+LRU stats: accesses=45 faults=36 swap-in=21 swap-out=14 fault-rate=0.800
+LRU stats: accesses=45 faults=36 swap-in=21 swap-out=14 fault-rate=0.800

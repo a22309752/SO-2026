@@ -1,0 +1,12 @@
+ossim:       build/ossim --cores 2 --sched FIFO --vm FIFO --vpages 30 --pframes 4 --threshold 2  ->  ossim-20261213-154032.log
+application: cenarios/integracao.csv cenarios/integracao.csv cenarios/integracao.csv  ->  basic-20261213-154032.log
+[RUN] Aplicacao 80444 iniciada | Cenario: cenarios/integracao.csv
+[RUN] Aplicacao 80445 iniciada | Cenario: cenarios/integracao.csv
+[RUN] Aplicacao 80446 iniciada | Cenario: cenarios/integracao.csv
+[RUN] Aplicacao 80444 terminou com codigo 0
+[RUN] Aplicacao 80445 terminou com codigo 0
+[RUN] Aplicacao 80446 terminou com codigo 0
+Concluido.
+FIFO stats: accesses=35 faults=30 swap-in=16 swap-out=13 fault-rate=0.857
+FIFO stats: accesses=45 faults=39 swap-in=24 swap-out=14 fault-rate=0.867
+FIFO stats: accesses=45 faults=39 swap-in=24 swap-out=14 fault-rate=0.867

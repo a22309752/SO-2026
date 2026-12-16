@@ -1,0 +1,6 @@
+ossim:       build/ossim --cores 1 --sched FIFO --vm CLOCK --vpages 30 --pframes 4 --threshold 2  ->  ossim-20261213-154021.log
+application: cenarios/memoria2.csv  ->  basic-20261213-154021.log
+[RUN] Aplicacao 80210 iniciada | Cenario: cenarios/memoria2.csv
+[RUN] Aplicacao 80210 terminou com codigo 0
+Concluido.
+CLOCK stats: accesses=5 faults=4 swap-in=0 swap-out=1 fault-rate=0.800

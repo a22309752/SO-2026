@@ -1,0 +1,6 @@
+ossim:       build/ossim --cores 1 --sched FIFO --vm RANDOM --vpages 30 --pframes 4 --threshold 2  ->  ossim-20261213-154008.log
+application: cenarios/memoria1.csv  ->  basic-20261213-154008.log
+[RUN] Aplicacao 79943 iniciada | Cenario: cenarios/memoria1.csv
+[RUN] Aplicacao 79943 terminou com codigo 0
+Concluido.
+RANDOM stats: accesses=5 faults=4 swap-in=0 swap-out=1 fault-rate=0.800

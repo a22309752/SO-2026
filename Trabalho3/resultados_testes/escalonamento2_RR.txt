@@ -1,0 +1,12 @@
+ossim:       build/ossim --cores 1 --sched RR --vm FIFO --vpages 30 --pframes 30 --threshold 2  ->  ossim-20261213-153925.log
+application: cenarios/cpu_bound.csv cenarios/cpu_bound.csv cenarios/io_bound.csv  ->  basic-20261213-153925.log
+[RUN] Aplicacao 79487 iniciada | Cenario: cenarios/cpu_bound.csv
+[RUN] Aplicacao 79488 iniciada | Cenario: cenarios/cpu_bound.csv
+[RUN] Aplicacao 79489 iniciada | Cenario: cenarios/io_bound.csv
+[RUN] Aplicacao 79487 terminou com codigo 0
+[RUN] Aplicacao 79488 terminou com codigo 0
+[RUN] Aplicacao 79489 terminou com codigo 0
+Concluido.
+FIFO stats: accesses=14 faults=14 swap-in=0 swap-out=0 fault-rate=1.000
+FIFO stats: accesses=18 faults=18 swap-in=0 swap-out=0 fault-rate=1.000
+FIFO stats: accesses=18 faults=18 swap-in=0 swap-out=0 fault-rate=1.000

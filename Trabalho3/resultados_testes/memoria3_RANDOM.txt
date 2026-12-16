@@ -1,0 +1,6 @@
+ossim:       build/ossim --cores 1 --sched FIFO --vm RANDOM --vpages 30 --pframes 4 --threshold 2  ->  ossim-20261213-154025.log
+application: cenarios/memoria3.csv  ->  basic-20261213-154025.log
+[RUN] Aplicacao 80295 iniciada | Cenario: cenarios/memoria3.csv
+[RUN] Aplicacao 80295 terminou com codigo 0
+Concluido.
+RANDOM stats: accesses=15 faults=11 swap-in=6 swap-out=4 fault-rate=0.733

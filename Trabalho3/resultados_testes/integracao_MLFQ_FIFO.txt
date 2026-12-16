@@ -1,0 +1,12 @@
+ossim:       build/ossim --cores 2 --sched MLFQ --vm FIFO --vpages 30 --pframes 4 --threshold 2  ->  ossim-20261213-154116.log
+application: cenarios/integracao.csv cenarios/integracao.csv cenarios/integracao.csv  ->  basic-20261213-154116.log
+[RUN] Aplicacao 81134 iniciada | Cenario: cenarios/integracao.csv
+[RUN] Aplicacao 81135 iniciada | Cenario: cenarios/integracao.csv
+[RUN] Aplicacao 81136 iniciada | Cenario: cenarios/integracao.csv
+[RUN] Aplicacao 81134 terminou com codigo 0
+[RUN] Aplicacao 81135 terminou com codigo 0
+[RUN] Aplicacao 81136 terminou com codigo 0
+Concluido.
+FIFO stats: accesses=45 faults=39 swap-in=24 swap-out=14 fault-rate=0.867
+FIFO stats: accesses=45 faults=39 swap-in=24 swap-out=14 fault-rate=0.867
+FIFO stats: accesses=45 faults=39 swap-in=24 swap-out=14 fault-rate=0.867

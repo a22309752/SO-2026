@@ -1,0 +1,12 @@
+ossim:       build/ossim --cores 2 --sched FIFO --vm CLOCK --vpages 30 --pframes 4 --threshold 2  ->  ossim-20261213-154050.log
+application: cenarios/integracao.csv cenarios/integracao.csv cenarios/integracao.csv  ->  basic-20261213-154050.log
+[RUN] Aplicacao 80721 iniciada | Cenario: cenarios/integracao.csv
+[RUN] Aplicacao 80722 iniciada | Cenario: cenarios/integracao.csv
+[RUN] Aplicacao 80723 iniciada | Cenario: cenarios/integracao.csv
+[RUN] Aplicacao 80721 terminou com codigo 0
+[RUN] Aplicacao 80722 terminou com codigo 0
+[RUN] Aplicacao 80723 terminou com codigo 0
+Concluido.
+CLOCK stats: accesses=35 faults=30 swap-in=16 swap-out=13 fault-rate=0.857
+CLOCK stats: accesses=45 faults=39 swap-in=24 swap-out=14 fault-rate=0.867
+CLOCK stats: accesses=45 faults=39 swap-in=24 swap-out=14 fault-rate=0.867

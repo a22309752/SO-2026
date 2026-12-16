@@ -1,0 +1,12 @@
+ossim:       build/ossim --cores 2 --sched RR --vm LRU --vpages 30 --pframes 4 --threshold 2  ->  ossim-20261213-154103.log
+application: cenarios/integracao.csv cenarios/integracao.csv cenarios/integracao.csv  ->  basic-20261213-154103.log
+[RUN] Aplicacao 80925 iniciada | Cenario: cenarios/integracao.csv
+[RUN] Aplicacao 80926 iniciada | Cenario: cenarios/integracao.csv
+[RUN] Aplicacao 80927 iniciada | Cenario: cenarios/integracao.csv
+[RUN] Aplicacao 80925 terminou com codigo 0
+[RUN] Aplicacao 80926 terminou com codigo 0
+[RUN] Aplicacao 80927 terminou com codigo 0
+Concluido.
+LRU stats: accesses=45 faults=36 swap-in=21 swap-out=14 fault-rate=0.800
+LRU stats: accesses=45 faults=36 swap-in=21 swap-out=14 fault-rate=0.800
+LRU stats: accesses=45 faults=36 swap-in=21 swap-out=14 fault-rate=0.800

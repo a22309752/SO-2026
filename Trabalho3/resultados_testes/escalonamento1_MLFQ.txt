@@ -1,0 +1,12 @@
+ossim:       build/ossim --cores 1 --sched MLFQ --vm FIFO --vpages 30 --pframes 30 --threshold 2  ->  ossim-20261213-153938.log
+application: cenarios/escalonamento1.csv cenarios/escalonamento1.csv cenarios/escalonamento1.csv  ->  basic-20261213-153938.log
+[RUN] Aplicacao 79622 iniciada | Cenario: cenarios/escalonamento1.csv
+[RUN] Aplicacao 79623 iniciada | Cenario: cenarios/escalonamento1.csv
+[RUN] Aplicacao 79624 iniciada | Cenario: cenarios/escalonamento1.csv
+[RUN] Aplicacao 79622 terminou com codigo 0
+[RUN] Aplicacao 79623 terminou com codigo 0
+[RUN] Aplicacao 79624 terminou com codigo 0
+Concluido.
+FIFO stats: accesses=18 faults=18 swap-in=0 swap-out=0 fault-rate=1.000
+FIFO stats: accesses=18 faults=18 swap-in=0 swap-out=0 fault-rate=1.000
+FIFO stats: accesses=18 faults=18 swap-in=0 swap-out=0 fault-rate=1.000
